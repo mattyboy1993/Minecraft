@@ -1,0 +1,287 @@
+// ============================================================
+// WESCOE HALL (University of Kansas) — Minecraft Education Edition
+// MakeCode JavaScript for Code Builder — FIXED VERSION
+// ============================================================
+//
+// HOW TO USE:
+// 1. Open Minecraft Education Edition, create a FLAT WORLD
+// 2. Press 'C' to open Code Builder
+// 3. Switch to JavaScript mode (top toggle)
+// 4. Paste this entire script
+// 5. Press Play, then go into Minecraft
+// 6. Stand where you want the LEFT CORNER of the building
+// 7. Face the direction you want the facade to extend to your RIGHT
+// 8. Type "wescoe" in chat to build the entire facade
+// 9. Type "lilacs" in chat to add landscaping
+// 10. Type "clear" in chat to remove the build
+//
+// ============================================================
+
+// --- BLOCK DEFINITIONS ---
+// Using blockById() for colored blocks to avoid MakeCode constant issues.
+// Bedrock Edition block IDs:
+//   Concrete = 236, data 7 = gray, data 8 = light gray
+//   Stained Glass Pane = 160, data 8 = light gray
+//
+// For standard blocks we use the built-in MakeCode constants.
+
+let wallBlock = blocks.blockWithData(blocks.blockById(236), 8)    // light gray concrete
+let shadowBlock = blocks.blockWithData(blocks.blockById(236), 7)  // gray concrete
+let windowBlock = blocks.blockWithData(blocks.blockById(160), 8)  // light gray stained glass pane
+
+// --- DIMENSIONS ---
+let facadeWidth = 60
+let upperHeight = 7       // upper facade with fins (rows 7-13)
+let colonnadeHeight = 5   // ground level open colonnade (rows 1-5)
+let overhangLevel = 5     // Y level of the overhang slab (row 6)
+let totalHeight = 14
+let depth = 3             // how deep the building goes (Z axis)
+
+// Origin stored when command is run
+let startX = 0
+let startY = 0
+let startZ = 0
+
+// ============================================================
+// MAIN BUILD COMMAND
+// ============================================================
+player.onChat("wescoe", function () {
+    startX = Math.floor(player.position().getValue(Axis.X))
+    startY = Math.floor(player.position().getValue(Axis.Y))
+    startZ = Math.floor(player.position().getValue(Axis.Z))
+
+    player.say("Building Wescoe Hall... Stand back!")
+
+    buildColonnade()
+    buildOverhangSlab()
+    buildUpperFacade()
+    buildCornice()
+    buildLetters()
+
+    player.say("Wescoe Hall facade complete!")
+})
+
+// ============================================================
+// STEP 1: GROUND LEVEL COLONNADE (Y+0 to Y+4)
+// ============================================================
+function buildColonnade() {
+    // Back wall — solid light gray concrete
+    blocks.fill(
+        wallBlock,
+        wp(0, 0, depth - 1),
+        wp(facadeWidth - 1, colonnadeHeight - 1, depth - 1),
+        FillOperation.Replace
+    )
+
+    // Columns every 4 blocks extending full depth
+    for (let col = 0; col < facadeWidth; col += 4) {
+        blocks.fill(
+            wallBlock,
+            wp(col, 0, 0),
+            wp(col, colonnadeHeight - 1, depth - 1),
+            FillOperation.Replace
+        )
+    }
+    // Right edge column
+    blocks.fill(
+        wallBlock,
+        wp(facadeWidth - 1, 0, 0),
+        wp(facadeWidth - 1, colonnadeHeight - 1, depth - 1),
+        FillOperation.Replace
+    )
+}
+
+// ============================================================
+// STEP 2: OVERHANG SLAB (Y+5)
+// ============================================================
+function buildOverhangSlab() {
+    blocks.fill(
+        wallBlock,
+        wp(0, overhangLevel, 0),
+        wp(facadeWidth - 1, overhangLevel, depth - 1),
+        FillOperation.Replace
+    )
+}
+
+// ============================================================
+// STEP 3: UPPER FACADE WITH PILASTERS AND WINDOWS
+// Y+6 to Y+12 (7 blocks tall)
+// Repeating 4-block module:
+//   Blocks 0-1: Pilaster (solid, full depth)
+//   Blocks 2-3: Window bay (front = air recess, back = gray + glass)
+// ============================================================
+function buildUpperFacade() {
+    let upperBase = overhangLevel + 1   // Y+6
+    let upperTop = upperBase + upperHeight - 1  // Y+12
+
+    // Fill entire upper section solid first
+    blocks.fill(
+        wallBlock,
+        wp(0, upperBase, 0),
+        wp(facadeWidth - 1, upperTop, depth - 1),
+        FillOperation.Replace
+    )
+
+    // Carve window bays: 15 modules across
+    for (let m = 0; m < 15; m++) {
+        let bayStart = m * 4 + 2
+        let bayEnd = bayStart + 1
+
+        // Front face of bay = air (visible recess)
+        blocks.fill(
+            AIR,
+            wp(bayStart, upperBase, 0),
+            wp(bayEnd, upperTop, 0),
+            FillOperation.Replace
+        )
+
+        // Back wall of recess = dark gray concrete
+        blocks.fill(
+            shadowBlock,
+            wp(bayStart, upperBase, depth - 1),
+            wp(bayEnd, upperTop, depth - 1),
+            FillOperation.Replace
+        )
+
+        // Glass panes in back wall
+        // Runs from upperBase+1 to upperTop-1 (leaving solid at top & bottom)
+        blocks.fill(
+            windowBlock,
+            wp(bayStart, upperBase + 1, depth - 1),
+            wp(bayStart, upperTop - 1, depth - 1),
+            FillOperation.Replace
+        )
+        blocks.fill(
+            windowBlock,
+            wp(bayEnd, upperBase + 1, depth - 1),
+            wp(bayEnd, upperTop - 1, depth - 1),
+            FillOperation.Replace
+        )
+    }
+}
+
+// ============================================================
+// STEP 4: ROOF / CORNICE (Y+13)
+// ============================================================
+function buildCornice() {
+    let roofY = totalHeight - 1
+
+    // Solid roof
+    blocks.fill(
+        wallBlock,
+        wp(0, roofY, 0),
+        wp(facadeWidth - 1, roofY, depth - 1),
+        FillOperation.Replace
+    )
+
+    // Cornice overhang — smooth stone extending 1 block forward
+    blocks.fill(
+        STONE,
+        wp(0, roofY, -1),
+        wp(facadeWidth - 1, roofY, -1),
+        FillOperation.Replace
+    )
+}
+
+// ============================================================
+// STEP 5: "WESCOE HALL" LETTERING
+// blocks.print() writes text using blocks in the world
+// You may need to adjust the direction constant depending
+// on which way you face when building.
+// Try WEST, EAST, NORTH, or SOUTH if text appears wrong.
+// ============================================================
+function buildLetters() {
+    blocks.print(
+        "WESCOE",
+        wallBlock,
+        wp(5, totalHeight, 0),
+        WEST
+    )
+    blocks.print(
+        "HALL",
+        wallBlock,
+        wp(38, totalHeight, 0),
+        WEST
+    )
+}
+
+// ============================================================
+// LANDSCAPING COMMAND
+// ============================================================
+player.onChat("lilacs", function () {
+    player.say("Planting landscaping...")
+
+    // Dirt/grass bed in front of the building
+    blocks.fill(
+        GRASS,
+        wp(2, 0, -3),
+        wp(facadeWidth - 3, 0, -6),
+        FillOperation.Replace
+    )
+
+    // Scatter flowering azaleas and alliums
+    for (let px = 3; px < facadeWidth - 3; px += 2) {
+        if (px % 4 == 0) {
+            blocks.place(FLOWERING_AZALEA, wp(px, 1, -4))
+            blocks.place(FLOWERING_AZALEA, wp(px, 1, -5))
+        } else {
+            blocks.place(AZALEA, wp(px, 1, -4))
+            blocks.place(ALLIUM, wp(px, 1, -5))
+        }
+    }
+
+    // Small trees
+    plantTree(15, -5)
+    plantTree(35, -5)
+    plantTree(50, -5)
+
+    // Lamppost
+    blocks.fill(
+        wallBlock,
+        wp(30, 1, -4),
+        wp(30, 3, -4),
+        FillOperation.Replace
+    )
+    blocks.place(blocks.blockById(463), wp(30, 4, -4))
+
+    player.say("Landscaping complete!")
+})
+
+function plantTree(xOff: number, zOff: number) {
+    for (let ty = 1; ty <= 3; ty++) {
+        blocks.place(LOG_OAK, wp(xOff, ty, zOff))
+    }
+    for (let lx = -1; lx <= 1; lx++) {
+        for (let lz2 = -1; lz2 <= 1; lz2++) {
+            blocks.place(LEAVES_OAK, wp(xOff + lx, 4, zOff + lz2))
+            if (Math.abs(lx) + Math.abs(lz2) < 2) {
+                blocks.place(LEAVES_OAK, wp(xOff + lx, 5, zOff + lz2))
+            }
+        }
+    }
+}
+
+// ============================================================
+// CLEAR COMMAND
+// ============================================================
+player.onChat("clear", function () {
+    player.say("Clearing Wescoe Hall...")
+    blocks.fill(
+        AIR,
+        wp(0, 0, -6),
+        wp(facadeWidth - 1, totalHeight + 5, depth - 1),
+        FillOperation.Replace
+    )
+    player.say("Cleared!")
+})
+
+// ============================================================
+// UTILITY: Convert build-relative coords to world position
+// ============================================================
+function wp(x: number, y: number, z: number): Position {
+    return positions.create(
+        startX + x,
+        startY + y,
+        startZ + z
+    )
+}
